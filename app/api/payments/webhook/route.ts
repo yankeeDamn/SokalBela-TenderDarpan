@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyWebhookSignature } from "@/lib/cashfree";
-import { activateOrder } from "@/lib/payments";
+import { activateOrder, sendReceipt } from "@/lib/payments";
 import { query } from "@/lib/db";
 
 interface Event {
@@ -34,6 +34,7 @@ export async function POST(req: Request) {
   // A thrown database error returns 500, so Cashfree retries; activation is idempotent.
   if (event.type === "PAYMENT_SUCCESS_WEBHOOK" && status === "SUCCESS" && order.order_currency === "INR") {
     const activated = await activateOrder(order.order_id, Number(order.order_amount));
+    if (activated) await sendReceipt(order.order_id).catch((e) => console.error("receipt failed", e));
     return NextResponse.json({ activated });
   }
   if (event.type === "PAYMENT_FAILED_WEBHOOK") {

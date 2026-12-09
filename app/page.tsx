@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { gate, PAGE_SIZE, searchTenders } from "@/lib/tenders";
 import { CATEGORIES, DISTRICTS, PORTALS } from "@/lib/constants";
 import { TenderCard } from "@/components/TenderCard";
+import { Faq, Hero } from "@/components/Landing";
 
 export const dynamic = "force-dynamic";
 
@@ -33,10 +34,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
     </select>
   );
 
+  const landing = !user && !filters.q && !filters.district && !filters.portal && !filters.category && filters.page === 1;
   return (
     <>
-      <h1 className="text-2xl font-bold sm:text-3xl">West Bengal e-Tenders &amp; GeM bids, in one search</h1>
-      <p className="mt-1 text-slate-600">For contractors in Rampurhat, Birbhum, Kolkata, Bardhaman and across West Bengal.</p>
+      {landing ? <Hero /> : null}
+      <h2 className="text-2xl font-bold">{landing ? "Browse open tenders" : "West Bengal e-Tenders & GeM bids"}</h2>
       <form action="/" className="card mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]">
         <input name="q" defaultValue={filters.q} placeholder="Search road, solar, reagent, tender ID…" aria-label="Search tenders" className="field" />
         {select("district", "District", DISTRICTS, filters.district)}
@@ -56,6 +58,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
           {filters.page < pages && <Link className="btn-outline" href={pageHref(filters.page + 1)}>Next</Link>}
         </nav>
       )}
+      {landing ? <Faq /> : null}
     </>
   );
 }
