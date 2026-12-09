@@ -1,0 +1,79 @@
+name: Scrape tenders and notify
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # scrape every 6 hours (UTC), then send corrigendum alerts
+    - cron: "45 1 * * *"     # 07:15 IST; the job waits until 08:00 IST before sending
+  workflow_dispatch:
+    inputs:
+      task:
+        description: What to run
+        type: choice
+        options: [scrape, digest]
+        default: scrape
+
+permissions:
+  contents: read
+
+env:
+  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+  APP_URL: ${{ vars.APP_URL }}
+  RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+  EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+  WHATSAPP_ACCESS_TOKEN: ${{ secrets.WHATSAPP_ACCESS_TOKEN }}
+  WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
+  WHATSAPP_API_VERSION: ${{ vars.WHATSAPP_API_VERSION }}
+  WHATSAPP_TEMPLATE_LANG: ${{ vars.WHATSAPP_TEMPLATE_LANG }}
+  WHATSAPP_DIGEST_TEMPLATE: ${{ vars.WHATSAPP_DIGEST_TEMPLATE }}
+  WHATSAPP_CORRIGENDUM_TEMPLATE: ${{ vars.WHATSAPP_CORRIGENDUM_TEMPLATE }}
+
+jobs:
+  scrape:
+    if: github.event.schedule == '17 */6 * * *' || inputs.task == 'scrape'
+    # Government portals often refuse non-Indian IPs. Set the repository variable
+    # SCRAPER_RUNNER to the label of a self-hosted runner in India if needed.
+    runs-on: ${{ vars.SCRAPER_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 130
+    concurrency: { group: tender-scrape, cancel-in-progress: false }
+    env:
+      SCRAPER_PROXY_URL: ${{ secrets.SCRAPER_PROXY_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: West Bengal portals
+        id: wb
+        run: npm run scrape:wb
+        continue-on-error: true
+      - name: GeM (West Bengal consignees)
+        id: gem
+        run: npm run scrape:gem
+        continue-on-error: true
+      - name: Corrigendum alerts
+        run: npm run alerts:corrigendum
+      - name: Save pages that failed to parse
+        if: steps.wb.outcome == 'failure' || steps.gem.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with: { name: scrape-debug, path: scrape-debug/, retention-days: 7, if-no-files-found: ignore }
+      - name: Fail the run if a scraper failed
+        if: steps.wb.outcome == 'failure' || steps.gem.outcome == 'failure'
+        run: exit 1
+
+  digest:
+    if: github.event.schedule == '45 1 * * *' || inputs.task == 'digest'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency: { group: tender-digest, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Wait until 08:00 IST (02:30 UTC)
+        if: github.event_name == 'schedule'
+        run: |
+          wait=$(( $(date -u -d '02:30' +%s) - $(date -u +%s) ))
+          if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+      - run: npm run digest
