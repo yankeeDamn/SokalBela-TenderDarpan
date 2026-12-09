@@ -26,6 +26,8 @@ env:
   WHATSAPP_TEMPLATE_LANG: ${{ vars.WHATSAPP_TEMPLATE_LANG }}
   WHATSAPP_DIGEST_TEMPLATE: ${{ vars.WHATSAPP_DIGEST_TEMPLATE }}
   WHATSAPP_CORRIGENDUM_TEMPLATE: ${{ vars.WHATSAPP_CORRIGENDUM_TEMPLATE }}
+  WHATSAPP_REMINDER_TEMPLATE: ${{ vars.WHATSAPP_REMINDER_TEMPLATE }}
+  SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
 
 jobs:
   scrape:
@@ -77,3 +79,4 @@ jobs:
           wait=$(( $(date -u -d '02:30' +%s) - $(date -u +%s) ))
           if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
       - run: npm run digest
+      - run: npm run reminders

@@ -74,3 +74,22 @@ test("parsers and sanitisers", () => {
   assert.ok(disallowed("User-agent: *\nDisallow: /nicgep", "/nicgep/app"));
   assert.ok(!disallowed("User-agent: BadBot\nDisallow: /", "/nicgep/app"));
 });
+
+test("district slugs and unsubscribe links", async () => {
+  const { districtFromSlug, districtSlug } = await import("../lib/seo");
+  const { unsubscribeUrl, verifyUnsubscribe } = await import("../lib/unsubscribe");
+  const { reminderText } = await import("../scripts/send-reminders");
+  assert.equal(districtSlug("Paschim Bardhaman"), "paschim-bardhaman");
+  assert.equal(districtFromSlug("north-24-parganas"), "North 24 Parganas");
+  assert.equal(districtFromSlug("atlantis"), undefined);
+  process.env.SESSION_SECRET = "x".repeat(32);
+  process.env.APP_URL = "https://example.in";
+  const id = "123e4567-e89b-12d3-a456-426614174000";
+  const url = new URL(await unsubscribeUrl(id));
+  assert.ok(await verifyUnsubscribe(id, url.searchParams.get("t")));
+  assert.ok(!(await verifyUnsubscribe("123e4567-e89b-12d3-a456-426614174001", url.searchParams.get("t"))));
+  assert.ok(!(await verifyUnsubscribe("not-a-uuid", "x")));
+  const r = reminderText("Ratan", "EXPIRING", "2026-12-12T10:00:00Z", 4, "https://example.in/pricing");
+  assert.ok(r.text.includes("4 new tenders") && r.text.includes("https://example.in/pricing"));
+  assert.ok(!reminderText("R", "LAPSED", "2026-12-12T10:00:00Z", 0, "u").text.includes("matched"));
+});

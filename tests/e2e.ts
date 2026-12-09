@@ -118,6 +118,37 @@ try {
   await browser.close();
   console.log("✓ corrigendum alert sent once per revision");
 
+  // ── public pages, SEO, health ──
+  const [{ id: tid }] = await query<any>("SELECT id FROM tenders WHERE tender_id = '2026_ZPHD_900001_1'");
+  const publicPage = await get(`/tender/${tid}`, false);
+  assert.ok(publicPage.includes("Construction of CC road") && publicPage.includes("Start 7-Day Free"));
+  for (const secret of ["24,75,310", "49,506", "Cement concrete", "2026_ZPHD_900001_1"]) assert.ok(!publicPage.includes(secret), `leaked on tender page: ${secret}`);
+  assert.ok((await get("/tenders/birbhum", false)).includes("Birbhum e-tenders"));
+  assert.equal((await fetch(`${APP}/tenders/atlantis`)).status, 404);
+  assert.equal((await fetch(`${APP}/tender/abc`)).status, 404);
+  const map = await get("/sitemap.xml", false);
+  assert.ok(map.includes(`/tender/${tid}`) && map.includes("/tenders/birbhum"));
+  assert.ok((await get("/robots.txt", false)).includes("Disallow: /dashboard"));
+  assert.deepEqual(JSON.parse(await get("/api/health", false)), { ok: true });
+  console.log("✓ public tender and district pages, sitemap, robots, health");
+
+  // ── CSP does not break the app ──
+  {
+    const { openBrowser } = await import("../scripts/scrapers/common");
+    const b = await openBrowser();
+    const page = await b.context.newPage();
+    const problems: string[] = [];
+    page.on("console", (m) => { if (/content security policy/i.test(m.text())) problems.push(m.text()); });
+    page.on("pageerror", (e) => problems.push(e.message));
+    const res = await page.goto(`${APP}/onboarding`);
+    assert.ok(res!.headers()["content-security-policy"], "CSP header present");
+    await page.getByText("Already registered? Sign in").click();
+    await page.getByRole("heading", { name: "Sign in" }).waitFor();
+    assert.deepEqual(problems, []);
+    await b.browser.close();
+  }
+  console.log("✓ CSP header on, page still hydrates");
+
   // ── payments ──
   const order = await post("/api/payments/create-order", { plan: "MONTHLY" });
   assert.equal(order.data.paymentSessionId, "session_test");
@@ -139,6 +170,34 @@ try {
   await hook(annual.data.orderId, 3999);
   assert.ok(Math.abs((await days()) - 402) < 0.01);
   console.log("✓ Cashfree order, signature check, idempotent activation");
+
+  // receipts: one per paid order, even though the webhook and return page both ran
+  const receipts = sent.filter((m) => m.service === "email" && String(m.body.subject).startsWith("Payment received"));
+  assert.equal(receipts.length, 2);
+
+  // ── reminders and unsubscribe ──
+  const { runReminders } = await import("../scripts/send-reminders");
+  sent.length = 0;
+  await query("UPDATE users SET expires_at = now() + interval '1 day'");
+  assert.equal((await runReminders()).sent, 1);
+  assert.equal((await runReminders()).sent, 0, "same cycle is not reminded twice");
+  assert.ok(String(sent[0]!.body.subject).startsWith("Your access ends"));
+  assert.equal(sent[0]!.body.headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
+  await query("UPDATE users SET expires_at = now() - interval '1 hour'");
+  assert.equal((await runReminders()).sent, 1, "lapsed reminder is a separate message");
+  assert.equal(sent[1]!.body.subject, "Your tender alerts are paused");
+  const link = sent[0]!.body.headers["List-Unsubscribe"].slice(1, -1) as string;
+  assert.ok((await get(link.replace(/^https?:\/\/[^/]+/, ""), false)).includes("Stop email digests?"));
+  const bad = await fetch(`${APP}/api/unsubscribe?${link.split("?")[1]!.replace(/t=./, "t=x")}`, { method: "POST" });
+  assert.equal(bad.status, 400);
+  const oneClick = await fetch(`${APP}/api/unsubscribe?${link.split("?")[1]}`, { method: "POST", body: "List-Unsubscribe=One-Click", headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+  assert.equal(oneClick.status, 200);
+  assert.equal((await query<any>("SELECT email_enabled FROM user_preferences"))[0].email_enabled, false);
+  sent.length = 0;
+  await query("UPDATE users SET expires_at = now() + interval '1 day'");
+  assert.equal((await runReminders()).sent, 0, "unsubscribed users get no reminder email");
+  assert.equal(sent.length, 0);
+  console.log("✓ receipts, trial reminders, one-click unsubscribe");
 
   // ── expiry ──
   await query("UPDATE users SET expires_at = now() - interval '1 minute'");

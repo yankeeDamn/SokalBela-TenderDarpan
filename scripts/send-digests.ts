@@ -10,6 +10,7 @@ import { TENDER_COLUMNS, type Tender } from "../lib/tenders";
 import { matches, type Preferences } from "../lib/matching";
 import { inr, istDate, truncate } from "../lib/format";
 import { escapeHtml, sendEmail } from "../lib/notify/email";
+import { unsubscribeUrl } from "../lib/unsubscribe";
 import { sendTemplate, whatsappConfigured } from "../lib/notify/whatsapp";
 
 export type Mode = "daily" | "corrigendum";
@@ -54,14 +55,15 @@ export function whatsappSummary(tenders: Tender[]): string {
   return top.join(" • ") + (more > 0 ? ` • +${more} more` : "");
 }
 
-export function emailContent(name: string, tenders: Tender[], mode: Mode) {
+export function emailContent(name: string, tenders: Tender[], mode: Mode, unsubUrl = "") {
   const heading = mode === "daily"
     ? `${tenders.length} tender${tenders.length === 1 ? "" : "s"} matched your alerts`
     : `Corrigendum on ${tenders.length} matched tender${tenders.length === 1 ? "" : "s"}`;
   const shown = tenders.slice(0, 40);
   const facts = (t: Tender) =>
     `${t.district ?? "West Bengal"} · closes ${istDate(t.closing_at)} · value ${inr(t.estimated_value)} · EMD ${inr(t.emd_amount)}`;
-  const footer = `Verify on the official portal before bidding. Manage alerts: ${appUrl()}/dashboard`;
+  const footer = `Verify on the official portal before bidding. Manage alerts: ${appUrl()}/dashboard` +
+    (unsubUrl ? ` · Unsubscribe from emails: ${unsubUrl}` : "");
   const html = `<div style="font-family:Arial,sans-serif;max-width:640px;color:#0f172a">
 <p>Hello ${escapeHtml(name)},</p><h2 style="font-size:18px">${heading}</h2>
 ${shown.map((t) => `<div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:10px">
@@ -77,7 +79,11 @@ ${tenders.length > shown.length ? `<p>…and ${tenders.length - shown.length} mo
 
 async function deliver(channel: Channel, user: Recipient, tenders: Tender[], mode: Mode, key: string) {
   if (channel === "EMAIL") {
-    await sendEmail({ to: user.email, ...emailContent(user.full_name, tenders, mode), idempotencyKey: key });
+    const unsub = await unsubscribeUrl(user.id);
+    await sendEmail({
+      to: user.email, ...emailContent(user.full_name, tenders, mode, unsub), idempotencyKey: key,
+      headers: { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+    });
     return;
   }
   const template = mode === "daily"
