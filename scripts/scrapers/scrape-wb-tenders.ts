@@ -39,7 +39,7 @@ const rowsOf = (page: Page): Promise<Cell[][]> =>
 async function assertUsable(page: Page, hasData: boolean) {
   const text = (await page.textContent("body")) ?? "";
   if (/session[^.\n]{0,100}(?:timed out|expired)|session will time out/i.test(text)) throw new Error("portal session expired");
-  if (!hasData && (await page.locator("img[id*='captcha' i], input[name*='captcha' i]").count())) {
+  if (!hasData && (await page.locator("img[id*='captcha' i]:visible, input[name*='captcha' i]:visible, input[placeholder*='captcha' i]:visible, input[id*='captcha' i]:visible").count())) {
     throw new CaptchaWall("a CAPTCHA is required to see this listing");
   }
 }
@@ -195,7 +195,7 @@ export async function scrapePortal(context: BrowserContext, portal: Portal, base
 
 async function main() {
   const only = process.env.WB_ONLY_PORTAL;
-  if (only && !(only in PORTAL_URLS)) throw new Error("WB_ONLY_PORTAL must name a configured WB portal");
+  if (only && !Object.hasOwn(PORTAL_URLS, only)) throw new Error("WB_ONLY_PORTAL must name a configured WB portal");
   const { browser, context } = await openBrowser();
   let failed = false;
   for (const [portal, base] of Object.entries(PORTAL_URLS) as [Portal, string][]) {
