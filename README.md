@@ -21,3 +21,15 @@ Deploy: set secrets with `wrangler secret put`, then `npm run deploy`.
 - `npm run reminders`: trial/pass ending and lapsed reminders (daily, after the digest)
 - One-click unsubscribe (`List-Unsubscribe`), payment receipt email, `/api/health`, CSP headers
 - CI (`.github/workflows/ci.yml`): typecheck, unit tests, build, end-to-end on Postgres
+
+## Live scraper acceptance
+Run from a permitted network and use the existing pooled Neon connection via the DATABASE_URL environment variable. Do not use cached browser pages as evidence of current tenders. Test each source independently:
+
+```sh
+WB_ONLY_PORTAL=tenders.wb.gov.in npm run scrape:wb
+WB_ONLY_PORTAL=wbtenders.gov.in npm run scrape:wb
+npm run scrape:gem
+```
+
+On Windows PowerShell, set `$env:WB_ONLY_PORTAL = "tenders.wb.gov.in"` (or the old portal host) before `npm.cmd run scrape:wb`. Remove the variable to test both. Keep credentials out of logs and source control.
+Codespaces and GitHub-hosted runners use remote networks, not the operator's local internet connection. A timeout or refusal is not proof of a selector bug. Stop if CAPTCHA, access restrictions or portal policy prohibit automated access; obtain an authorized data feed or use permitted manual collection instead. An accessible homepage alone is not proof of successful ingestion. Inspect the local debug pages (remove session information before sharing), compare actual imported tender IDs and details with official records, and verify repeated runs deduplicate them. Missing values must remain unknown, and the production website should not be promoted as a live tender service until this acceptance passes.
