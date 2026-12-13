@@ -12,7 +12,7 @@ export function TenderCard({ tender: t, signedIn }: { tender: VisibleTender; sig
         <span className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-800">{t.category}</span>
         {t.is_corrigendum && <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-900">Corrigendum</span>}
       </div>
-      <h3 className="font-semibold break-words text-slate-900">{t.title}</h3>
+      <h3 className="font-semibold break-words text-slate-900"><Link href={`/tender/${t.id}`} className="hover:underline">{t.title}</Link></h3>
       <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
         <div className="flex items-center gap-1.5"><Building2 className="h-4 w-4" aria-label="Department" />{t.department ?? "Department not published"}</div>
         <div className="flex items-center gap-1.5"><MapPin className="h-4 w-4" aria-label="District" />{t.district ?? "West Bengal"}</div>

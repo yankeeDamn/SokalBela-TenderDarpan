@@ -101,3 +101,12 @@ CREATE TABLE IF NOT EXISTS otp_codes (
 );
 CREATE INDEX IF NOT EXISTS otp_identifier_idx ON otp_codes (identifier, created_at DESC);
 CREATE INDEX IF NOT EXISTS otp_ip_idx ON otp_codes (ip, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS reminder_logs (
+  id         BIGSERIAL PRIMARY KEY,
+  user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL CHECK (kind IN ('EXPIRING','LAPSED')),
+  expires_at TIMESTAMPTZ NOT NULL,   -- the pass end this reminder is about; paying starts a new cycle
+  sent_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, kind, expires_at)
+);

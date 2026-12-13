@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { fetchCashfreeOrder } from "@/lib/cashfree";
-import { activateOrder } from "@/lib/payments";
+import { activateOrder, sendReceipt } from "@/lib/payments";
 import { query } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Payment status" };
@@ -22,7 +22,7 @@ export default async function PaymentStatus({ searchParams }: { searchParams: Pr
     try {
       const order = await fetchCashfreeOrder(order_id);
       if (order.order_status === "PAID" && order.order_currency === "INR") {
-        await activateOrder(order_id, order.order_amount);
+        if (await activateOrder(order_id, order.order_amount)) await sendReceipt(order_id).catch(() => {});
         paid = true;
       }
     } catch (e) {
