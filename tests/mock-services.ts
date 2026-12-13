@@ -33,6 +33,8 @@ export function startMocks(port: number) {
     // ── GePNIC ──
     if (url.pathname === "/nicgep/app") {
       const p = url.searchParams.get("page");
+      if (p === "FrontEndTendersByOrganisation" && !req.headers.referer)
+        return html("<h1>Error</h1><p>Your session in the client area has expired.</p>");
       if (p === "FrontEndTendersByOrganisation")
         return html(`<table><tr><td>S.No</td><td>Organisation Name</td><td>Tender Count</td></tr>
           <tr><td>1</td><td>ZILLA PARISHAD</td><td><a href="/nicgep/app?component=%24DirectLink&page=list">2</a></td></tr></table>`);
@@ -51,7 +53,7 @@ export function startMocks(port: number) {
           <tr><td>Work Description</td><td>${solar ? "Installation of solar lamps" : "Cement concrete road with side drain"}</td></tr>
           <tr><td>Pincode</td><td>${solar ? "700001" : "731224"}</td><td>Location</td><td>${solar ? "Sainthia" : "Rampurhat"}</td></tr></table>`);
       }
-      return html("<h1>eProcurement</h1>");
+      return html(`<h1>eProcurement</h1><a href="/nicgep/app?page=FrontEndTendersByOrganisation&service=page">Tenders by Organisation</a>`);
     }
 
     // ── GeM ──
