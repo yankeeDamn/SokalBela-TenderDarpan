@@ -43,6 +43,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
+      - name: Check required configuration
+        shell: bash
+        run: |
+          for name in DATABASE_URL SESSION_SECRET APP_URL; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required configuration: $name"
+              exit 1
+            fi
+          done
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: West Bengal portals
@@ -53,15 +62,16 @@ jobs:
         id: gem
         run: npm run scrape:gem
         continue-on-error: true
-      - name: Corrigendum alerts
-        run: npm run alerts:corrigendum
       - name: Save pages that failed to parse
-        if: steps.wb.outcome == 'failure' || steps.gem.outcome == 'failure'
+        if: ${{ !cancelled() && (steps.wb.outcome == 'failure' || steps.gem.outcome == 'failure') }}
         uses: actions/upload-artifact@v4
         with: { name: scrape-debug, path: scrape-debug/, retention-days: 7, if-no-files-found: ignore }
       - name: Fail the run if a scraper failed
         if: steps.wb.outcome == 'failure' || steps.gem.outcome == 'failure'
         run: exit 1
+      - name: Corrigendum alerts
+        if: ${{ !cancelled() && steps.wb.outcome != 'skipped' && steps.gem.outcome != 'skipped' && (steps.wb.outcome == 'success' || steps.gem.outcome == 'success') }}
+        run: npm run alerts:corrigendum
 
   digest:
     if: github.event.schedule == '45 1 * * *' || inputs.task == 'digest'
