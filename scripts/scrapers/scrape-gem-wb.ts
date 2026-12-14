@@ -5,6 +5,7 @@
  *
  *   npm run scrape:gem
  */
+import "../load-env";
 import { pathToFileURL } from "node:url";
 import type { BrowserContext, Page } from "playwright";
 import { extractText, getDocumentProxy } from "unpdf";

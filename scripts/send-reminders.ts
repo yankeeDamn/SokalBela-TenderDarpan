@@ -1,4 +1,5 @@
 /** Nudges users 48h before access ends and for 48h after it lapses. Run once a day. */
+import "./load-env";
 import { pathToFileURL } from "node:url";
 import { query } from "../lib/db";
 import { TENDER_COLUMNS, type Tender } from "../lib/tenders";

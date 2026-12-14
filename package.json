@@ -18,7 +18,8 @@
     "scrape:gem": "tsx scripts/scrapers/scrape-gem-wb.ts",
     "digest": "tsx scripts/send-digests.ts --mode=daily",
     "alerts:corrigendum": "tsx scripts/send-digests.ts --mode=corrigendum",
-    "reminders": "tsx scripts/send-reminders.ts"
+    "reminders": "tsx scripts/send-reminders.ts",
+    "probe": "tsx scripts/scrapers/probe.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
