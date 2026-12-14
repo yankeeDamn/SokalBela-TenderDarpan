@@ -9,7 +9,7 @@ on:
       task:
         description: What to run
         type: choice
-        options: [scrape, digest]
+        options: [scrape, digest, probe]
         default: scrape
 
 permissions:
@@ -90,3 +90,20 @@ jobs:
           if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
       - run: npm run digest
       - run: npm run reminders
+
+  probe:
+    if: inputs.task == 'probe'
+    runs-on: ${{ vars.SCRAPER_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run probe
+        env:
+          SCRAPER_PROXY_URL: ${{ secrets.SCRAPER_PROXY_URL }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: probe-report, path: scrape-debug/, retention-days: 14, if-no-files-found: ignore }

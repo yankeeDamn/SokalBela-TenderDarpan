@@ -4,6 +4,7 @@
  *
  *   npm run scrape:wb
  */
+import "../load-env";
 import { pathToFileURL } from "node:url";
 import type { BrowserContext, Page } from "playwright";
 import type { Portal } from "../../lib/constants";

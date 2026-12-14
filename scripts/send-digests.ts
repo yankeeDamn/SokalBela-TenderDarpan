@@ -4,6 +4,7 @@
  *   tsx scripts/send-digests.ts --mode=daily        new tenders + corrigenda (8:00 AM IST)
  *   tsx scripts/send-digests.ts --mode=corrigendum  corrigenda only (after each scrape)
  */
+import "./load-env";
 import { pathToFileURL } from "node:url";
 import { query } from "../lib/db";
 import { TENDER_COLUMNS, type Tender } from "../lib/tenders";
