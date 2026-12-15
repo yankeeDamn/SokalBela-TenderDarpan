@@ -41,6 +41,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
       {landing ? <Hero /> : null}
       <h2 className="text-2xl font-bold">{landing ? "Browse open tenders" : "West Bengal e-Tenders & GeM bids"}</h2>
       <CoverageNotice />
+      <div className="my-3"><Link href="/pilot" className="btn-outline">Regional pilot: Birbhum, Rampurhat &amp; Bardhaman</Link></div>
       <form action="/" className="card mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]">
         <input name="q" defaultValue={filters.q} placeholder="Search road, solar, reagent, tender ID…" aria-label="Search tenders" className="field" />
         {select("district", "District", DISTRICTS, filters.district)}
