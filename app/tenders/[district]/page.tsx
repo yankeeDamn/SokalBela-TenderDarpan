@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { gate, PAGE_SIZE, searchTenders } from "@/lib/tenders";
 import { districtFromSlug, siteUrl } from "@/lib/seo";
+import { CoverageNotice } from "@/components/CoverageNotice";
 import { TenderCard } from "@/components/TenderCard";
 import { TRIAL_CTA } from "@/lib/constants";
 
@@ -32,10 +33,11 @@ export default async function DistrictPage({ params, searchParams }: {
     <>
       <h1 className="text-2xl font-bold">{district} e-tenders &amp; GeM bids</h1>
       <p className="mt-1 text-slate-600">{total.toLocaleString("en-IN")} open tenders, closing soonest first.</p>
+      <CoverageNotice />
       <div className="my-4"><Link href="/onboarding" className="btn">{TRIAL_CTA.replace(" to Unlock", "")}</Link></div>
       <div className="space-y-3">
         {rows.map((t) => <TenderCard key={t.id} tender={gate(t, Boolean(user?.entitled))} signedIn={Boolean(user)} />)}
-        {!rows.length && <p className="card text-slate-600">No open tenders in {district} right now. Start a trial to be alerted when one appears.</p>}
+        {!rows.length && <p className="card text-slate-600">No imported open tenders match {district}. Other tenders may be available on official portals.</p>}
       </div>
       {pages > 1 && (
         <nav className="mt-6 flex items-center justify-center gap-3 text-sm" aria-label="Pagination">

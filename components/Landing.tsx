@@ -5,13 +5,13 @@ import { districtSlug } from "@/lib/seo";
 
 const STEPS = [
   { icon: ListChecks, title: "Pick your districts and trades", text: "Choose where you work and what you bid for: roads, electrical, medical supplies, IT and more. Add your own keywords." },
-  { icon: Radar, title: "We scan the portals for you", text: "West Bengal e-tender portals and GeM are checked every few hours, so you do not have to refresh them." },
-  { icon: BellRing, title: "One digest at 8 AM", text: "Get a single WhatsApp and email summary with value, EMD and the official link, plus alerts when a tender is corrected." },
+  { icon: Radar, title: "We collect verified notices", text: "We collect from authorised sources and verified publisher notices. Coverage may be incomplete." },
+  { icon: BellRing, title: "One digest at 8 AM", text: "Receive a daily summary of matching imported tenders on configured, verified notification channels, including available values and official links." },
 ];
 
 const FAQ = [
   ["Is this an official government service?", "No. TenderDarpan WB is a private service by Sokal Bela Enterprises. It is not connected to the Government of West Bengal, GeM or NIC. Always confirm details on the official portal before you bid."],
-  ["Which portals do you cover?", "The West Bengal e-tender portals (tenders.wb.gov.in and wbtenders.gov.in) and GeM bids for West Bengal consignees."],
+  ["Which portals do you cover?", "We aim to cover West Bengal e-tenders and GeM bids for West Bengal consignees. Current coverage is limited to authorised, imported notices; consult the official portals for complete listings."],
   ["What do I get in the free trial?", "7 days of full access with no card needed: values, EMD, scope summaries, official links and your daily alerts."],
   ["Do passes renew automatically?", "No. A pass is a one-time payment of ₹499 for 30 days or ₹3,999 for 365 days. Nothing is charged again unless you buy again."],
   ["Can I get a refund?", "Once a pass is active it is non-refundable, except for duplicate charges or a payment that did not activate. See the Refund Policy."],
@@ -22,9 +22,9 @@ export function Hero() {
   return (
     <section className="mb-8">
       <div className="rounded-2xl bg-emerald-800 px-5 py-8 text-white sm:px-10 sm:py-12">
-        <h1 className="max-w-2xl text-3xl font-bold sm:text-4xl">Never miss a West Bengal tender again</h1>
+        <h1 className="max-w-2xl text-3xl font-bold sm:text-4xl">Discover West Bengal tender opportunities</h1>
         <p className="mt-3 max-w-2xl text-emerald-50">
-          Daily WhatsApp and email alerts for e-tenders and GeM bids in Rampurhat, Birbhum, Kolkata, Bardhaman and every district.
+          Search imported e-tenders and GeM bids, choose your districts and receive alerts through available notification channels. Coverage is expanding.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/onboarding" className="inline-flex rounded-lg bg-white px-5 py-3 text-sm font-semibold text-emerald-900 hover:bg-emerald-50">{TRIAL_CTA.replace(" to Unlock", "")}</Link>
