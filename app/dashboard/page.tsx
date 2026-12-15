@@ -60,12 +60,13 @@ export default async function Dashboard() {
         </div>
       </section>
       <ContactStatus user={user} />
+      <div><Link href="/pilot" className="btn-outline">Regional tender pilot</Link></div>
       <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
         <PreferencesForm initial={prefs} />
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Matched open tenders ({feed.length}{feed.length === 50 ? "+" : ""})</h2>
           {feed.map((t) => <TenderCard key={t.id} tender={gate(t, user.entitled)} signedIn />)}
-          {!feed.length && <p className="card text-slate-600">Nothing matches yet. Add more districts or keywords.</p>}
+          {!feed.length && <p className="card text-slate-600">No imported tenders match your preferences yet. Check the regional pilot and official listings; coverage is incomplete.</p>}
         </section>
       </div>
     </div>
