@@ -19,6 +19,8 @@ export function TenderCard({ tender: t, signedIn }: { tender: VisibleTender; sig
         <div className="flex items-center gap-1.5"><CalendarClock className="h-4 w-4" aria-hidden />Closes {istDate(t.closing_at)}</div>
       </dl>
 
+      {t.source_publisher && <p className="mt-2 text-sm font-medium text-slate-700">Source · {t.source_publisher}</p>}
+
       {t.locked ? (
         <div className="relative mt-3 overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3">
           {/* Decorative filler only: real values are never sent to free visitors. */}
@@ -43,7 +45,7 @@ export function TenderCard({ tender: t, signedIn }: { tender: VisibleTender; sig
             Tender ID: <code className="select-all">{t.tender_id}</code>{t.reference_no && ` · Ref: ${t.reference_no}`}
           </p>
           <a href={t.source_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 font-semibold text-emerald-700 underline">
-            {t.portal === "bidplus.gem.gov.in" ? "Open bid document on GeM" : `Open ${t.portal} and search this Tender ID`}
+            {t.source_publisher && t.source_publisher !== t.portal ? "Open official notice" : t.portal === "bidplus.gem.gov.in" ? "Open bid document on GeM" : `Open ${t.portal} and search this Tender ID`}
             <ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </a>
         </div>

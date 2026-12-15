@@ -17,7 +17,7 @@ Object.assign(process.env, {
   RESEND_API_KEY: "re_test", RESEND_API_BASE: MOCK, EMAIL_FROM: "alerts@test.in",
   WHATSAPP_ACCESS_TOKEN: "wa", WHATSAPP_PHONE_NUMBER_ID: "123", WHATSAPP_API_BASE: MOCK,
   CASHFREE_APP_ID: "app", CASHFREE_SECRET_KEY: "cfsecret", CASHFREE_API_BASE: `${MOCK}/pg`,
-  SCRAPE_DELAY_MS: "10", WB_NEW_PORTAL_URL: `${MOCK}/nicgep/app`, GEM_BASE_URL: MOCK,
+  TENDER_ADMIN_EMAILS: "ratan@example.com", SCRAPE_DELAY_MS: "10", WB_NEW_PORTAL_URL: `${MOCK}/nicgep/app`, GEM_BASE_URL: MOCK,
 });
 
 const proxy = startNeonProxy(db, 3997);
@@ -92,6 +92,23 @@ try {
   assert.equal((await post("/api/preferences", { districts: ["Birbhum"], categories: ["Civil Works"], keywords: ["solar", "reagent"],
     exclude_keywords: [], whatsapp_enabled: true, email_enabled: true })).status, 200);
   console.log("✓ OTP signup, 7-day trial, preferences");
+
+  // Verify the authenticated import/monitor flow with an expired record, outside the live digest window.
+  const portal = "bidplus.gem.gov.in";
+  const record = { tender_id:"GEM/2020/B/123456", title:"Archived electrical notice", department:"Test issuer",
+    publisher:"Test issuer", district:"Kolkata", source_url:"https://bidplus.gem.gov.in/showbidDocument/123456",
+    closing_at:"2020-12-24T18:00:00+05:30", estimated_value:null, emd_amount:0, evidence:"Test fixture page 1" };
+  const batch = { portal, records:[record], permission:"Test fixture only", action:"preview" };
+  assert.equal((await fetch(APP+"/api/admin/ingestion",{method:"POST"})).status,403);
+  assert.equal((await post("/api/admin/ingestion",batch)).data.records.length,1);
+  assert.equal((await post("/api/admin/ingestion",{...batch,action:"import"})).status,400);
+  for (const expected of [1,0]) {
+    const result=await post("/api/admin/ingestion",{...batch,action:"import",verified:true});
+    assert.equal(result.status,200,JSON.stringify(result.data));
+    assert.equal(result.data.inserted,expected);
+  }
+  assert.ok((await get("/admin/ingestion")).includes("Recent runs"));
+  console.log("✓ admin preview, verification, atomic import, repeat import and monitoring");
 
   // ── digests ──
   const { runDigests } = await import("../scripts/send-digests");

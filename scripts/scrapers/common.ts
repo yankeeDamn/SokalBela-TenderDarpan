@@ -1,3 +1,4 @@
+import robotsParser from "robots-parser";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { query } from "../../lib/db";
@@ -39,29 +40,14 @@ export async function openBrowser(): Promise<{ browser: Browser; context: Browse
 export async function robotsAllows(context: BrowserContext, url: string): Promise<boolean> {
   const { origin, pathname } = new URL(url);
   const res = await context.request.get(`${origin}/robots.txt`).catch(() => null);
-  if (!res?.ok()) return true;
+  if (res && [404, 410].includes(res.status())) return true;
+  if (!res?.ok()) throw new CaptchaWall("Cannot establish portal robots policy");
   return !disallowed(await res.text(), pathname);
 }
 
 export function disallowed(robots: string, path: string): boolean {
-  let applies = false;
-  let inAgents = false;
-  let verdict = { length: -1, blocked: false };
-  for (const line of robots.split(/\r?\n/)) {
-    const m = line.replace(/#.*/, "").match(/^\s*(user-agent|allow|disallow)\s*:\s*(.*?)\s*$/i);
-    if (!m) continue;
-    const [key, value] = [m[1]!.toLowerCase(), m[2]!];
-    if (key === "user-agent") {
-      applies = (inAgents && applies) || value === "*";
-      inAgents = true;
-      continue;
-    }
-    inAgents = false;
-    if (applies && value && path.startsWith(value.replace(/[*$].*/, "")) && value.length > verdict.length) {
-      verdict = { length: value.length, blocked: key === "disallow" };
-    }
-  }
-  return verdict.blocked;
+  return robotsParser("https://portal.invalid/robots.txt", robots)
+    .isAllowed("https://portal.invalid" + path, "TenderDarpanBot") === false;
 }
 
 /** Saves HTML + screenshot so a layout change can be diagnosed from the Actions artifact. */

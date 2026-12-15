@@ -33,3 +33,11 @@ npm run scrape:gem
 
 On Windows PowerShell, set `$env:WB_ONLY_PORTAL = "tenders.wb.gov.in"` (or the old portal host) before `npm.cmd run scrape:wb`. Remove the variable to test both. Keep credentials out of logs and source control.
 Codespaces and GitHub-hosted runners use remote networks, not the operator's local internet connection. A timeout or refusal is not proof of a selector bug. Stop if CAPTCHA, access restrictions or portal policy prohibit automated access; obtain an authorized data feed or use permitted manual collection instead. An accessible homepage alone is not proof of successful ingestion. Inspect the local debug pages (remove session information before sharing), compare actual imported tender IDs and details with official records, and verify repeated runs deduplicate them. Missing values must remain unknown, and the production website should not be promoted as a live tender service until this acceptance passes.
+
+## Phase H ingestion
+
+Apply the additive schema with the existing migration command. Designate verified operator email addresses in `TENDER_ADMIN_EMAILS` on the web service. Operators can open **Dashboard → Tender ingestion** to preview and import verified records and see successes, new records, rechecks and portal errors. Each batch records its permission reference, source, reviewer, document evidence and verified fields. Repeat imports use the existing portal and tender ID key.
+
+The scheduled publisher collection checks GeM notices for ICMR–NIRBI Kolkata on the first page of the [ICMR tender listing](https://www.icmr.gov.in/tenders). The [ICMR reuse policy](https://www.icmr.gov.in/copyright-policy) requires attribution. The collector cross-checks a single official PDF against its listing, dates and consignee. Amended notices and ambiguous documents require manual review. Run `npm run collect:icmr -- --verify-only` without credentials to inspect candidates, or `npm run collect:icmr` to record a run. This covers one issuer.
+
+Use `npm run probe` on the intended runner for a timestamped, country-tagged entry-page and robots check. Enter the applicable written grant in the corresponding GitHub Actions variable before enabling direct portal collection. The two West Bengal portal policies require departmental permission to reproduce portal material. A reachable entry page establishes connectivity only.

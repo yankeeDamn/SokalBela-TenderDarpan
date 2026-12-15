@@ -110,3 +110,30 @@ CREATE TABLE IF NOT EXISTS reminder_logs (
   sent_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (user_id, kind, expires_at)
 );
+
+-- Phase H. Source attribution and evidence for each ingestion run.
+ALTER TABLE tenders ADD COLUMN IF NOT EXISTS source_publisher TEXT;
+CREATE TABLE IF NOT EXISTS ingestion_runs (
+  id BIGSERIAL PRIMARY KEY,
+  portal TEXT NOT NULL CHECK (portal IN ('tenders.wb.gov.in','wbtenders.gov.in','bidplus.gem.gov.in')),
+  method TEXT NOT NULL CHECK (method IN ('scraper','publisher','manual')),
+  status TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running','success','partial','failed','blocked')),
+  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  finished_at TIMESTAMPTZ,
+  operator_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  permission_ref TEXT,
+  error TEXT
+);
+CREATE INDEX IF NOT EXISTS ingestion_runs_source_idx ON ingestion_runs (portal, method, started_at DESC);
+CREATE TABLE IF NOT EXISTS ingestion_records (
+  run_id BIGINT NOT NULL REFERENCES ingestion_runs(id),
+  tender_pk BIGINT NOT NULL REFERENCES tenders(id),
+  inserted BOOLEAN NOT NULL,
+  source_url TEXT NOT NULL,
+  publisher TEXT NOT NULL,
+  evidence TEXT NOT NULL,
+  verified_fields JSONB NOT NULL,
+  checked_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (run_id, tender_pk)
+);
+CREATE INDEX IF NOT EXISTS ingestion_records_tender_idx ON ingestion_records (tender_pk, checked_at DESC);

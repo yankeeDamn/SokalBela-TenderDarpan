@@ -76,7 +76,7 @@ export function startMocks(port: number) {
     }
     if (url.pathname === "/showbidDocument/555") {
       res.writeHead(200, { "Content-Type": "application/pdf" });
-      return res.end(pdf(["Estimated Bid Value 350000", "EMD Amount 7000", "Consignees/Reporting Officer", "1 ****731101,District Hospital"]));
+      return res.end(pdf(["Bid Number: GEM/2026/B/7000001", "Estimated Bid Value 350000", "EMD Amount 7000", "Consignees/Reporting Officer", "1 ****731101,District Hospital"]));
     }
 
     // ── Providers ──
