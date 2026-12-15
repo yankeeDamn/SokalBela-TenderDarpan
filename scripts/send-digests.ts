@@ -75,11 +75,11 @@ async function deliver(channel: Channel, user: Recipient, tenders: Tender[], mod
     [user.full_name, String(tenders.length), whatsappSummary(tenders), `${appUrl()}/dashboard`]);
 }
 
-export async function runDigests(mode: Mode) {
-  if (!appUrl()) throw new Error("APP_URL is not set");
-  await query(`UPDATE users SET subscription_status = 'EXPIRED' WHERE expires_at <= now() AND subscription_status <> 'EXPIRED'`);
+export async function runDigests(mode: Mode, dryRun = false) {
+  if (!dryRun && !appUrl()) throw new Error("APP_URL is not set");
+  if (!dryRun) await query(`UPDATE users SET subscription_status = 'EXPIRED' WHERE expires_at <= now() AND subscription_status <> 'EXPIRED'`);
   // Rows left PENDING by a crashed run are released for retry.
-  await query(`DELETE FROM alert_logs WHERE status = 'PENDING' AND sent_at < now() - interval '1 hour'`);
+  if (!dryRun) await query(`DELETE FROM alert_logs WHERE status = 'PENDING' AND sent_at < now() - interval '1 hour'`);
 
   const tenders = await candidates(mode);
   const users = await query<Recipient>(
@@ -90,16 +90,22 @@ export async function runDigests(mode: Mode) {
      FROM users u JOIN user_preferences p ON p.user_id = u.id
      WHERE u.subscription_status IN ('TRIAL','ACTIVE') AND u.expires_at > now()`,
   );
-  const stats = { mode, users: users.length, candidates: tenders.length, sent: 0, failed: 0 };
+  const stats = { mode, dryRun, users: users.length, candidates: tenders.length, sent: 0, failed: 0, matchedUsers: 0, matchedTenders: 0, eligibleEmail: 0, eligibleWhatsapp: 0, emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM), whatsappConfigured: whatsappConfigured() };
   if (!tenders.length) return stats;
   if (!whatsappConfigured()) console.warn("WhatsApp is not configured: skipping that channel");
 
   for (const user of users) {
     const matched = tenders.filter((t) => matches(t, user));
     if (!matched.length) continue;
+    stats.matchedUsers++;
+    stats.matchedTenders += matched.length;
+    if (user.email_ok) stats.eligibleEmail++;
+    if (user.whatsapp_ok) stats.eligibleWhatsapp++;
+    // Preview is strictly read-only: no claims, status changes, or provider calls.
+    if (dryRun) continue;
     const channels: Channel[] = [
       ...(user.whatsapp_ok && whatsappConfigured() ? (["WHATSAPP"] as const) : []),
-      ...(user.email_ok && process.env.RESEND_API_KEY ? (["EMAIL"] as const) : []),
+      ...(user.email_ok && stats.emailConfigured ? (["EMAIL"] as const) : []),
     ];
     for (const channel of channels) {
       const claimed = await query<{ id: string; tender_id: string }>(CLAIM_SQL, [
@@ -125,7 +131,7 @@ export async function runDigests(mode: Mode) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const mode: Mode = process.argv.includes("--mode=corrigendum") ? "corrigendum" : "daily";
-  runDigests(mode)
+  runDigests(mode, process.argv.includes("--dry-run"))
     .then((s) => { console.log(JSON.stringify(s)); if (s.failed) process.exitCode = 1; })
     .catch((e) => { console.error(e); process.exit(1); });
 }
