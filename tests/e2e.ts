@@ -70,6 +70,9 @@ try {
   const home = await get("/?district=Birbhum&q=road", false);
   assert.ok(home.includes("Construction of CC road") && home.includes("Start 7-Day Free WhatsApp Alert Trial to Unlock"));
   assert.ok(home.includes("Limited source coverage"));
+  const tenderMap = await get("/map", false);
+  for(const marker of ["West Bengal tender map","Birbhum, 3 imported open matches","Kolkata, 0 imported open matches","Browse all 23 districts","q=Rampurhat"]) assert.ok(tenderMap.includes(marker),marker);
+  for(const secret of ["2026_ZPHD_900001_1","24,75,310","Cement concrete road with side drain"]) assert.ok(!tenderMap.includes(secret), "map leaked "+secret);
   const pilot = await get("/pilot", false);
   for (const area of ["Regional tender pilot", "Birbhum", "Rampurhat", "Purba Bardhaman", "Paschim Bardhaman", "Official district notices", "permission required"]) assert.ok(pilot.includes(area), area);
   assert.ok(pilot.includes("q=Rampurhat"));

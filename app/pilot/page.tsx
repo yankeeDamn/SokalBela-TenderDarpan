@@ -15,6 +15,7 @@ export default async function PilotPage() {
     <h1 className="text-2xl font-bold">Regional tender pilot</h1>
     <p className="text-slate-600">Birbhum, Rampurhat and both Bardhaman districts. Browse imported records or visit the district administration's own tender listing.</p>
     <CoverageNotice />
+    <Link href="/map" className="btn-outline">Explore district tender map</Link>
     <div className="grid gap-3 sm:grid-cols-2">
       {PILOT_AREAS.map((area,i) => <section className="card space-y-3" key={area.name}>
         <h2 className="text-lg font-semibold">{area.name}</h2>
