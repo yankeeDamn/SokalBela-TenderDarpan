@@ -70,6 +70,10 @@ try {
   const home = await get("/?district=Birbhum&q=road", false);
   assert.ok(home.includes("Construction of CC road") && home.includes("Start 7-Day Free WhatsApp Alert Trial to Unlock"));
   assert.ok(home.includes("Limited source coverage"));
+  const pilot = await get("/pilot", false);
+  for (const area of ["Regional tender pilot", "Birbhum", "Rampurhat", "Purba Bardhaman", "Paschim Bardhaman", "Official district notices", "permission required"]) assert.ok(pilot.includes(area), area);
+  assert.ok(pilot.includes("q=Rampurhat"));
+  assert.ok(!pilot.includes("2026_ZPHD_900001_1"), "pilot must not expose gated tender IDs");
   assert.ok((await get("/?q=NoSuchTenderZzz", false)).includes("No imported open tenders match"));
   for (const secret of ["2475310", "24,75,310", "49,506", "Cement concrete road with side drain", "2026_ZPHD_900001_1", "nicgep"]) {
     assert.ok(!home.includes(secret), `leaked to free visitor: ${secret}`);
