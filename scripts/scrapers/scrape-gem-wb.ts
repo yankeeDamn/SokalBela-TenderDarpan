@@ -25,7 +25,8 @@ const BUDGET_MS = Number(process.env.SCRAPE_BUDGET_MINUTES ?? 35) * 60_000;
 interface Captured { url: string; form: Record<string, string>; payload: Record<string, unknown>; cities: string[] }
 
 async function captureSearch(page: Page): Promise<Captured> {
-  await page.goto(`${BASE}/advance-search`, { waitUntil: "domcontentloaded" });
+  const entry = await page.goto(`${BASE}/advance-search`, { waitUntil: "domcontentloaded" });
+  if (entry && [401, 403, 429].includes(entry.status())) throw new CaptchaWall("Portal access restricted.");
   await page.getByText(/search by consignee location/i).first().click();
   const state = page.locator("select:visible").filter({ has: page.locator("option", { hasText: /^\s*west bengal\s*$/i }) }).first();
   await state.waitFor();
@@ -86,7 +87,9 @@ async function collect(context: BrowserContext, search: Captured, started: numbe
 }
 
 async function readDocument(context: BrowserContext, url: string, expectedId: string) {
+  if (!(await robotsAllows(context, url))) throw new CaptchaWall("Document access restricted.");
   const res = await context.request.get(url);
+  if ([401,403,429].includes(res.status())) throw new CaptchaWall("Document access restricted.");
   const body = await res.body();
   if (!res.ok() || body.subarray(0, 4).toString() !== "%PDF") throw new Error("bid document is not a PDF");
   const { text } = await extractText(await getDocumentProxy(new Uint8Array(body)), { mergePages: true });
@@ -106,6 +109,7 @@ export async function scrapeGem(context: BrowserContext, save = upsertTender) {
     await dumpDebug(page, "gem");
     throw e;
   }
+  if (new URL(search.url).origin !== new URL(BASE).origin || !(await robotsAllows(context, search.url))) throw new CaptchaWall("Search access restricted.");
   const bids = await collect(context, search, started);
   const known = await knownTenders(PORTAL);
   const stats = { portal: PORTAL, seen: 0, inserted: 0, documents: 0, failures: 0 };
@@ -119,6 +123,7 @@ export async function scrapeGem(context: BrowserContext, save = upsertTender) {
         doc = await readDocument(context, sourceUrl, bid.bidNumber);
         stats.documents++;
       } catch (e) {
+        if (e instanceof CaptchaWall) throw e;
         stats.failures++;
         console.warn(`${bid.bidNumber}: ${(e as Error).message.split("\n")[0]}`);
       }

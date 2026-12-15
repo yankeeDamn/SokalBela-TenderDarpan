@@ -8,10 +8,26 @@ export function startNeonProxy(connectionString: string, port: number) {
     let body = "";
     for await (const chunk of req) body += chunk;
     try {
-      const { query, params } = JSON.parse(body) as { query: string; params: unknown[] };
-      const r = await pool.query({ text: query, values: params, rowMode: "array" });
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ command: r.command, rowCount: r.rowCount, rows: r.rows, fields: r.fields }));
+      type Statement = { query: string; params: unknown[] };
+      const payload = JSON.parse(body) as Statement & { queries?: Statement[] };
+      const db = await pool.connect();
+      try {
+        const execute = async (s: Statement) => {
+          const r = await db.query({ text: s.query, values: s.params, rowMode: "array" });
+          return { command: r.command, rowCount: r.rowCount, rows: r.rows, fields: r.fields };
+        };
+        let value;
+        if (payload.queries) {
+          await db.query("BEGIN");
+          const results = [];
+          for (const statement of payload.queries) results.push(await execute(statement));
+          await db.query("COMMIT");
+          value = { results };
+        } else value = await execute(payload);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(value));
+      } catch (e) { if (payload.queries) await db.query("ROLLBACK"); throw e; }
+      finally { db.release(); }
     } catch (e) {
       res.writeHead(400, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ message: (e as Error).message }));

@@ -93,6 +93,9 @@ const REVISED = `(t.title IS DISTINCT FROM EXCLUDED.title OR ${changed("closing_
   OR ${changed("estimated_value")} OR ${changed("emd_amount")}
   OR (EXCLUDED.is_corrigendum AND NOT t.is_corrigendum))`;
 
+const effectiveAmount = (column: string) =>
+  `CASE WHEN $19::boolean THEN EXCLUDED.${column} ELSE COALESCE(EXCLUDED.${column}, t.${column}) END`;
+
 export const UPSERT_SQL = `
 INSERT INTO tenders AS t (portal, tender_id, reference_no, title, department, district, pincode,
   consignee_city, quantity, category, boq_summary, estimated_value, emd_amount, published_at,
@@ -110,8 +113,8 @@ ON CONFLICT (portal, tender_id) DO UPDATE SET
   quantity        = COALESCE(EXCLUDED.quantity, t.quantity),
   category        = CASE WHEN EXCLUDED.category = 'Other' THEN t.category ELSE EXCLUDED.category END,
   boq_summary     = COALESCE(EXCLUDED.boq_summary, t.boq_summary),
-  estimated_value = COALESCE(EXCLUDED.estimated_value, t.estimated_value),
-  emd_amount      = COALESCE(EXCLUDED.emd_amount, t.emd_amount),
+  estimated_value = ${effectiveAmount("estimated_value")},
+  emd_amount      = ${effectiveAmount("emd_amount")},
   published_at    = COALESCE(EXCLUDED.published_at, t.published_at),
   closing_at      = COALESCE(EXCLUDED.closing_at, t.closing_at),
   is_corrigendum  = t.is_corrigendum OR EXCLUDED.is_corrigendum
@@ -120,18 +123,18 @@ ON CONFLICT (portal, tender_id) DO UPDATE SET
   source_publisher = EXCLUDED.source_publisher,
   content_hash    = ${hash(
     "EXCLUDED.title", "COALESCE(EXCLUDED.closing_at, t.closing_at)",
-    "COALESCE(EXCLUDED.estimated_value, t.estimated_value)", "COALESCE(EXCLUDED.emd_amount, t.emd_amount)",
+    effectiveAmount("estimated_value"), effectiveAmount("emd_amount"),
     `(t.is_corrigendum OR EXCLUDED.is_corrigendum OR ${changed("closing_at")})`)},
   revised_at      = CASE WHEN ${REVISED} THEN now() ELSE t.revised_at END,
   updated_at      = now()
 RETURNING id, (xmax = 0) AS inserted`;
 
-export function tenderParams(t: TenderInput): unknown[] {
+export function tenderParams(t: TenderInput, authoritative = false): unknown[] {
   return [
     t.portal, t.tender_id, t.reference_no ?? null, t.title, t.department ?? null, t.district ?? null,
     t.pincode ?? null, t.consignee_city ?? null, t.quantity ?? null, t.category, t.boq_summary ?? null,
     t.estimated_value ?? null, t.emd_amount ?? null, t.published_at ?? null, t.closing_at ?? null,
-    t.is_corrigendum, t.source_url, t.source_publisher ?? null,
+    t.is_corrigendum, t.source_url, t.source_publisher ?? null, authoritative,
   ];
 }
 

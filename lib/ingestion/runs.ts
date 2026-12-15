@@ -27,9 +27,9 @@ function recordStatement(id: string, r: VerifiedRecord) {
   return {
     text: `WITH saved AS (${UPSERT_SQL})
       INSERT INTO ingestion_records(run_id, tender_pk, inserted, source_url, publisher, evidence, verified_fields)
-      SELECT $19, id, inserted, $17, $18, $20, $21::jsonb FROM saved
+      SELECT $20, id, inserted, $17, $18, $21, $22::jsonb FROM saved
       ON CONFLICT (run_id, tender_pk) DO NOTHING RETURNING inserted`,
-    params: [...tenderParams(tender), id, r.evidence, JSON.stringify({
+    params: [...tenderParams(tender, r.publisher !== tender.portal), id, r.evidence, JSON.stringify({
       tender_id: tender.tender_id, title: tender.title, district: tender.district ?? null,
       pincode: tender.pincode ?? null, closing_at: tender.closing_at ?? null,
       estimated_value: tender.estimated_value ?? null, emd_amount: tender.emd_amount ?? null,
