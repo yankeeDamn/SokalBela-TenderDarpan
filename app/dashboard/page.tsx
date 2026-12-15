@@ -60,7 +60,7 @@ export default async function Dashboard() {
         </div>
       </section>
       <ContactStatus user={user} />
-      <div><Link href="/pilot" className="btn-outline">Regional tender pilot</Link></div>
+      <div className="flex flex-wrap gap-2"><Link href="/map" className="btn-outline">Tender coverage map</Link><Link href="/pilot" className="btn-outline">Regional tender pilot</Link></div>
       <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
         <PreferencesForm initial={prefs} />
         <section className="space-y-3">
