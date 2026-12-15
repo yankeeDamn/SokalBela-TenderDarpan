@@ -30,6 +30,17 @@ env:
   SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
 
 jobs:
+  publisher:
+    if: github.event.schedule == '17 */6 * * *' || inputs.task == 'scrape'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run collect:icmr
+
   scrape:
     if: github.event.schedule == '17 */6 * * *' || inputs.task == 'scrape'
     # Government portals often refuse non-Indian IPs. Set the repository variable
@@ -38,6 +49,9 @@ jobs:
     timeout-minutes: 130
     concurrency: { group: tender-scrape, cancel-in-progress: false }
     env:
+      WB_NEW_COLLECTION_PERMISSION: ${{ vars.WB_NEW_COLLECTION_PERMISSION }}
+      WB_OLD_COLLECTION_PERMISSION: ${{ vars.WB_OLD_COLLECTION_PERMISSION }}
+      GEM_COLLECTION_PERMISSION: ${{ vars.GEM_COLLECTION_PERMISSION }}
       SCRAPER_PROXY_URL: ${{ secrets.SCRAPER_PROXY_URL }}
     steps:
       - uses: actions/checkout@v4

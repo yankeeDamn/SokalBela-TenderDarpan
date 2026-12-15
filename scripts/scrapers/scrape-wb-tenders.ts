@@ -5,6 +5,7 @@
  *   npm run scrape:wb
  */
 import "../load-env";
+import { collectPortal } from "../ingestion/direct";
 import { pathToFileURL } from "node:url";
 import type { BrowserContext, Page } from "playwright";
 import type { Portal } from "../../lib/constants";
@@ -121,9 +122,9 @@ function toInput(portal: Portal, base: string, row: ListRow, d?: ReturnType<type
   };
 }
 
-export async function scrapePortal(context: BrowserContext, portal: Portal, base: string) {
+export async function scrapePortal(context: BrowserContext, portal: Portal, base: string, save = upsertTender) {
   const stats = { portal, organisations: 0, seen: 0, inserted: 0, details: 0, failures: 0 };
-  if (!(await robotsAllows(context, base))) throw new Error("robots.txt disallows this path");
+  if (!(await robotsAllows(context, base))) throw new CaptchaWall("robots.txt disallows this path");
   const started = Date.now();
   const known = await knownTenders(portal);
   const page = await context.newPage();
@@ -171,7 +172,8 @@ export async function scrapePortal(context: BrowserContext, portal: Portal, base
               console.warn(`[${portal}] detail ${row.tender_id}: ${(e as Error).message.split("\n")[0]}`);
             }
           }
-          if (await upsertTender(toInput(portal, base, row, detail))) stats.inserted++;
+          if (!detail) { if (priority === null) stats.seen++; continue; }
+          if (await save(toInput(portal, base, row, detail))) stats.inserted++;
           if (detail) await markDetailChecked(portal, row.tender_id);
           stats.seen++;
         }
@@ -197,21 +199,12 @@ export async function scrapePortal(context: BrowserContext, portal: Portal, base
 async function main() {
   const only = process.env.WB_ONLY_PORTAL;
   if (only && !Object.hasOwn(PORTAL_URLS, only)) throw new Error("WB_ONLY_PORTAL must name a configured WB portal");
-  const { browser, context } = await openBrowser();
-  let failed = false;
   for (const [portal, base] of Object.entries(PORTAL_URLS) as [Portal, string][]) {
     if (only && portal !== only) continue;
-    try {
-      const stats = await scrapePortal(context, portal, base);
-      console.log(JSON.stringify(stats));
-      if (!stats.seen) failed = true;
-    } catch (e) {
-      failed = true; // keep going: one portal being down must not block the other
-      console.error(`[${portal}] FAILED: ${(e as Error).message}`);
-    }
+    const status = await collectPortal(portal, (ctx, save) => scrapePortal(ctx, portal, base, save));
+    console.log(portal, status);
+    if (status !== "success") process.exitCode = 1;
   }
-  await browser.close();
-  if (failed) process.exitCode = 1;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

@@ -18,3 +18,9 @@ function getClient() {
 export async function query<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
   return (await getClient().query(text, params)) as T[];
 }
+
+// All statements use one transaction, including in the import and review workflow.
+export async function transaction(statements: { text: string; params: unknown[] }[]) {
+  const sql = getClient();
+  return sql.transaction(statements.map((s) => sql.query(s.text, s.params)));
+}

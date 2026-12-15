@@ -6,6 +6,7 @@
  *   npm run scrape:gem
  */
 import "../load-env";
+import { collectPortal } from "../ingestion/direct";
 import { pathToFileURL } from "node:url";
 import type { BrowserContext, Page } from "playwright";
 import { extractText, getDocumentProxy } from "unpdf";
@@ -58,6 +59,7 @@ async function searchPage(context: BrowserContext, s: Captured, city: string, pa
     form: { ...s.form, payload: JSON.stringify(payload) },
     headers: { "X-Requested-With": "XMLHttpRequest", Referer: `${BASE}/advance-search` },
   });
+  if ([401,403,429].includes(res.status())) throw new CaptchaWall("Portal access restricted.");
   if (!res.ok()) throw new Error(`GeM search returned ${res.status()}`);
   return parseGemResponse(await res.json());
 }
@@ -83,16 +85,18 @@ async function collect(context: BrowserContext, search: Captured, started: numbe
   return [...bids.values()];
 }
 
-async function readDocument(context: BrowserContext, url: string) {
+async function readDocument(context: BrowserContext, url: string, expectedId: string) {
   const res = await context.request.get(url);
   const body = await res.body();
   if (!res.ok() || body.subarray(0, 4).toString() !== "%PDF") throw new Error("bid document is not a PDF");
   const { text } = await extractText(await getDocumentProxy(new Uint8Array(body)), { mergePages: true });
+  if (text.match(/Bid Number\s*:\s*(GEM\/\d{4}\/[BR]\/\d+)/i)?.[1] !== expectedId)
+    throw new Error("GeM PDF does not match the listed bid ID");
   return parseBidDocument(text);
 }
 
-export async function scrapeGem(context: BrowserContext) {
-  if (!(await robotsAllows(context, `${BASE}/advance-search`))) throw new Error("robots.txt disallows this path");
+export async function scrapeGem(context: BrowserContext, save = upsertTender) {
+  if (!(await robotsAllows(context, `${BASE}/advance-search`))) throw new CaptchaWall("robots.txt disallows this path");
   const started = Date.now();
   const page = await context.newPage();
   let search: Captured;
@@ -109,10 +113,10 @@ export async function scrapeGem(context: BrowserContext) {
   for (const bid of bids) {
     const sourceUrl = `${BASE}/showbidDocument/${bid.bidId}`;
     let doc: Awaited<ReturnType<typeof readDocument>> | undefined;
-    if (!known.get(bid.bidNumber)?.detail_checked_at && stats.documents < MAX_DOCS && Date.now() - started < BUDGET_MS) {
+    if (stats.documents < MAX_DOCS && Date.now() - started < BUDGET_MS) {
       try {
         await sleep(DELAY_MS);
-        doc = await readDocument(context, sourceUrl);
+        doc = await readDocument(context, sourceUrl, bid.bidNumber);
         stats.documents++;
       } catch (e) {
         stats.failures++;
@@ -124,7 +128,8 @@ export async function scrapeGem(context: BrowserContext) {
       bid.quantity && `Quantity: ${bid.quantity}`,
       bid.city && `Consignee city: ${bid.city}`,
     ].filter(Boolean).join(". ");
-    const inserted = await upsertTender({
+    if (!doc) { if (known.get(bid.bidNumber)?.detail_checked_at) stats.seen++; continue; }
+    const inserted = await save({
       portal: PORTAL,
       tender_id: bid.bidNumber,
       reference_no: bid.bidNumber,
@@ -151,14 +156,9 @@ export async function scrapeGem(context: BrowserContext) {
 }
 
 async function main() {
-  const { browser, context } = await openBrowser();
-  try {
-    const stats = await scrapeGem(context);
-    console.log(JSON.stringify(stats));
-    if (!stats.seen) process.exitCode = 1;
-  } finally {
-    await browser.close();
-  }
+  const status = await collectPortal(PORTAL, scrapeGem);
+  console.log(PORTAL, status);
+  if (status !== "success") process.exitCode = 1;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

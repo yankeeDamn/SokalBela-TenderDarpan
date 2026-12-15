@@ -17,22 +17,23 @@ export interface Tender {
   closing_at: string | null;
   is_corrigendum: boolean;
   source_url: string;
+  source_publisher?: string | null;
   content_hash: string;
 }
 
 /** What a free visitor may see. Locked values never leave the server. */
 export type PublicTender = Pick<Tender,
-  "id" | "portal" | "title" | "department" | "district" | "category" | "closing_at" | "is_corrigendum">;
+  "id" | "portal" | "title" | "department" | "district" | "category" | "closing_at" | "is_corrigendum" | "source_publisher">;
 export type VisibleTender = (PublicTender & { locked: true }) | (Tender & { locked: false });
 
 export function gate(t: Tender, entitled: boolean): VisibleTender {
   if (entitled) return { ...t, locked: false };
-  const { id, portal, title, department, district, category, closing_at, is_corrigendum } = t;
-  return { id, portal, title, department, district, category, closing_at, is_corrigendum, locked: true };
+  const { id, portal, title, department, district, category, closing_at, is_corrigendum, source_publisher } = t;
+  return { id, portal, title, department, district, category, closing_at, is_corrigendum, ...(source_publisher ? { source_publisher } : {}), locked: true };
 }
 
 export const TENDER_COLUMNS = `id, portal, tender_id, reference_no, title, department, district, pincode,
-  category, boq_summary, estimated_value, emd_amount, closing_at, is_corrigendum, source_url, content_hash`;
+  category, boq_summary, estimated_value, emd_amount, closing_at, is_corrigendum, source_url, source_publisher, content_hash`;
 
 export const PAGE_SIZE = 20;
 
@@ -80,6 +81,7 @@ export interface TenderInput {
   closing_at?: string | null;
   is_corrigendum: boolean;
   source_url: string;
+  source_publisher?: string | null;
 }
 
 // A scrape that misses a field must never erase it, so every optional value is COALESCEd.
@@ -94,9 +96,9 @@ const REVISED = `(t.title IS DISTINCT FROM EXCLUDED.title OR ${changed("closing_
 export const UPSERT_SQL = `
 INSERT INTO tenders AS t (portal, tender_id, reference_no, title, department, district, pincode,
   consignee_city, quantity, category, boq_summary, estimated_value, emd_amount, published_at,
-  closing_at, is_corrigendum, source_url, content_hash)
+  closing_at, is_corrigendum, source_url, source_publisher, content_hash)
 VALUES ($1,$2,$3,$4::text,$5,$6,$7,$8,$9,$10,$11,$12::numeric,$13::numeric,$14::timestamptz,
-  $15::timestamptz,$16::boolean,$17,
+  $15::timestamptz,$16::boolean,$17,$18,
   ${hash("$4::text", "$15::timestamptz", "$12::numeric", "$13::numeric", "$16::boolean")})
 ON CONFLICT (portal, tender_id) DO UPDATE SET
   reference_no    = COALESCE(EXCLUDED.reference_no, t.reference_no),
@@ -115,6 +117,7 @@ ON CONFLICT (portal, tender_id) DO UPDATE SET
   is_corrigendum  = t.is_corrigendum OR EXCLUDED.is_corrigendum
                     OR ${changed("closing_at")},
   source_url      = EXCLUDED.source_url,
+  source_publisher = EXCLUDED.source_publisher,
   content_hash    = ${hash(
     "EXCLUDED.title", "COALESCE(EXCLUDED.closing_at, t.closing_at)",
     "COALESCE(EXCLUDED.estimated_value, t.estimated_value)", "COALESCE(EXCLUDED.emd_amount, t.emd_amount)",
@@ -123,12 +126,16 @@ ON CONFLICT (portal, tender_id) DO UPDATE SET
   updated_at      = now()
 RETURNING id, (xmax = 0) AS inserted`;
 
-export async function upsertTender(t: TenderInput): Promise<boolean> {
-  const rows = await query<{ inserted: boolean }>(UPSERT_SQL, [
+export function tenderParams(t: TenderInput): unknown[] {
+  return [
     t.portal, t.tender_id, t.reference_no ?? null, t.title, t.department ?? null, t.district ?? null,
     t.pincode ?? null, t.consignee_city ?? null, t.quantity ?? null, t.category, t.boq_summary ?? null,
     t.estimated_value ?? null, t.emd_amount ?? null, t.published_at ?? null, t.closing_at ?? null,
-    t.is_corrigendum, t.source_url,
-  ]);
+    t.is_corrigendum, t.source_url, t.source_publisher ?? null,
+  ];
+}
+
+export async function upsertTender(t: TenderInput): Promise<boolean> {
+  const rows = await query<{ inserted: boolean }>(UPSERT_SQL, tenderParams(t));
   return rows[0]?.inserted ?? false;
 }

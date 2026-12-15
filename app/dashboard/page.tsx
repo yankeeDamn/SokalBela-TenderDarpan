@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Clock } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
+import { isTenderAdmin } from "@/lib/ingestion/admin";
 import { query } from "@/lib/db";
 import { gate, TENDER_COLUMNS, type Tender } from "@/lib/tenders";
 import { matches, type Preferences } from "@/lib/matching";
@@ -53,6 +54,7 @@ export default async function Dashboard() {
           </p>
         </div>
         <div className="flex gap-2">
+          {isTenderAdmin(user) && <Link href="/admin/ingestion" className="btn-outline">Tender ingestion</Link>}
           <Link href="/pricing" className="btn">{user.entitled ? "Extend pass" : "Renew"}</Link>
           <form action="/api/auth/logout" method="post"><button className="btn-outline">Sign out</button></form>
         </div>
