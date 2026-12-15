@@ -20,7 +20,8 @@
     "alerts:corrigendum": "tsx scripts/send-digests.ts --mode=corrigendum",
     "reminders": "tsx scripts/send-reminders.ts",
     "probe": "tsx scripts/scrapers/probe.ts",
-    "collect:icmr": "tsx scripts/ingestion/icmr.ts"
+    "collect:icmr": "tsx scripts/ingestion/icmr.ts",
+    "collect:regional-feed": "tsx scripts/ingestion/regional-feed.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

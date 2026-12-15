@@ -9,7 +9,7 @@ on:
       task:
         description: What to run
         type: choice
-        options: [scrape, digest, probe]
+        options: [scrape, digest, probe, regional-preview]
         default: scrape
 
 permissions:
@@ -30,6 +30,30 @@ env:
   SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
 
 jobs:
+  regional_feed:
+    if: inputs.task == 'regional-preview' || (vars.REGIONAL_FEED_ENABLED == 'true' && (github.event.schedule == '17 */6 * * *' || inputs.task == 'scrape'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: { group: regional-feed, cancel-in-progress: false }
+    env:
+      REGIONAL_FEED_ENABLED: ${{ vars.REGIONAL_FEED_ENABLED }}
+      REGIONAL_FEED_PORTAL: ${{ vars.REGIONAL_FEED_PORTAL }}
+      REGIONAL_FEED_HOST: ${{ vars.REGIONAL_FEED_HOST }}
+      REGIONAL_FEED_URL: ${{ secrets.REGIONAL_FEED_URL }}
+      REGIONAL_FEED_PERMISSION: ${{ vars.REGIONAL_FEED_PERMISSION }}
+      TENDER_PUBLISHER_HOSTS: ${{ vars.TENDER_PUBLISHER_HOSTS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Preview only (no database writes)
+        if: inputs.task == 'regional-preview'
+        run: npm run collect:regional-feed -- --verify-only
+      - name: Collect approved regional feed
+        if: inputs.task != 'regional-preview'
+        run: npm run collect:regional-feed
+
   publisher:
     if: github.event.schedule == '17 */6 * * *' || inputs.task == 'scrape'
     runs-on: ubuntu-latest
