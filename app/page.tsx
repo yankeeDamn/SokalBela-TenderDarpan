@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { gate, PAGE_SIZE, searchTenders } from "@/lib/tenders";
 import { CATEGORIES, DISTRICTS, PORTALS } from "@/lib/constants";
 import { TenderCard } from "@/components/TenderCard";
+import { CoverageNotice } from "@/components/CoverageNotice";
 import { Faq, Hero } from "@/components/Landing";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +40,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
     <>
       {landing ? <Hero /> : null}
       <h2 className="text-2xl font-bold">{landing ? "Browse open tenders" : "West Bengal e-Tenders & GeM bids"}</h2>
+      <CoverageNotice />
       <form action="/" className="card mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]">
         <input name="q" defaultValue={filters.q} placeholder="Search road, solar, reagent, tender ID…" aria-label="Search tenders" className="field" />
         {select("district", "District", DISTRICTS, filters.district)}
@@ -49,7 +51,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
       <p className="my-4 text-sm text-slate-600">{result.total.toLocaleString("en-IN")} open tenders, closing soonest first</p>
       <div className="space-y-3">
         {result.rows.map((t) => <TenderCard key={t.id} tender={gate(t, Boolean(user?.entitled))} signedIn={Boolean(user)} />)}
-        {!result.rows.length && <p className="card text-slate-600">No open tenders match. Try fewer filters.</p>}
+        {!result.rows.length && <p className="card text-slate-600">No imported open tenders match these filters. Try fewer filters or check the official portals.</p>}
       </div>
       {pages > 1 && (
         <nav className="mt-6 flex items-center justify-center gap-3 text-sm" aria-label="Pagination">
