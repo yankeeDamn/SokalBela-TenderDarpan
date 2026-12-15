@@ -4,7 +4,7 @@ import { parseBatch, checkedDate, type VerifiedRecord } from "./validation";
 const pilot = new Set(["Birbhum", "Purba Bardhaman", "Paschim Bardhaman"]);
 export type FeedConfig = { portal: Portal; url: string; permission: string };
 
-export function feedConfig(env: NodeJS.ProcessEnv): FeedConfig {
+export function feedConfig(env: Readonly<Record<string, string | undefined>>): FeedConfig {
   const portal = env.REGIONAL_FEED_PORTAL as Portal;
   const permission = env.REGIONAL_FEED_PERMISSION?.trim() ?? "";
   const host = env.REGIONAL_FEED_HOST?.trim().toLowerCase();
