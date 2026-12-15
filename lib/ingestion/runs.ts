@@ -43,6 +43,13 @@ export async function saveRecord(id: string, r: VerifiedRecord) {
   return row?.inserted ?? false;
 }
 
+// Validate the entire feed before this bounded atomic write.
+export async function saveRecords(id: string, records: VerifiedRecord[]) {
+  if (!records.length) return;
+  const sorted = [...records].sort((a,b)=>a.tender.tender_id.localeCompare(b.tender.tender_id));
+  await transaction(sorted.map(r => recordStatement(id, r)));
+}
+
 export async function importBatch(batch: { portal: Portal; permission: string; records: VerifiedRecord[] }, userId: string) {
   const id = await startRun(batch.portal, "manual", batch.permission, userId);
   try {
